@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SAHINIA</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+body{font-family:Arial,sans-serif;text-align:center;padding:20px;background:linear-gradient(135deg,#f0f0f0,#e0e0ff);margin:0;min-height:100vh}
+.box{background:white;max-width:380px;margin:20px auto;padding:28px;border-radius:28px;box-shadow:0 15px 40px rgba(0,0,0,0.15);animation:entree 0.7s ease}
+@keyframes entree{from{opacity:0;transform:translateY(30px) scale(0.95)}to{opacity:1;transform:translateY(0) scale(1)}}
+.logo{width:95px;height:95px;background:black;color:white;font-size:60px;border-radius:50%;display:flex;align-items:center;justify-content:center;margin:5px auto 10px;animation:flotte 2.5s ease-in-out infinite;box-shadow:0 10px 20px rgba(0,0,0,0.3)}
+@keyframes flotte{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+h1{margin:5px 0;font-size:34px;letter-spacing:3px}
+p{color:#666;font-size:14px}
+button{padding:15px;width:100%;font-size:16px;font-weight:bold;border:none;border-radius:14px;margin:7px 0;cursor:pointer;transition:0.2s}
+button:active{transform:scale(0.96)}
+.google{background:white;border:1px solid #ddd;color:#333}
+.google:hover{box-shadow:0 5px 15px rgba(0,0,0,0.1)}
+.black{background:black;color:white}
+.black:hover{background:#333;transform:translateY(-2px);box-shadow:0 8px 20px rgba(0,0,0,0.25)}
+input{padding:15px;width:100%;margin:8px 0;font-size:16px;border:2px solid #eee;border-radius:14px;outline:none;transition:0.2s}
+input:focus{border-color:black;transform:scale(1.02)}
+#codeBox{display:none;animation:slide 0.5s ease}
+@keyframes slide{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:translateY(0)}}
+#resendBtn{display:none;background:#eee;color:black}
+#msg{margin-top:12px;font-weight:bold;min-height:22px}
+#msg.ok{color:green;animation:pop 0.4s ease}
+#msg.err{color:red;animation:shake 0.4s ease}
+@keyframes pop{0%{transform:scale(0.8)}100%{transform:scale(1)}}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+hr{margin:18px 0;border:none;border-top:1px solid #eee}
+.small{font-size:12px;color:#999}
+.confetti{font-size:30px;animation:pop 0.6s ease}
+.loader{display:none;width:20px;height:20px;border:3px solid #ddd;border-top:3px solid black;border-radius:50%;animation:spin 0.8s linear infinite;margin:10px auto}
+@keyframes spin{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+
+<div class="box">
+<div class="logo">S</div>
+<h1>SAHINIA</h1>
+<p>Bienvenue, connecte-toi pour continuer</p>
+
+<button class="google" onclick="jouerSon('clic'); loginGoogle()">🔍 Se connecter avec Google</button>
+
+<hr>
+<p>Ou par code Gmail</p>
+
+<input id="email" type="email" placeholder="ton@gmail.com"><br>
+<button class="black" id="btnEnvoi" onclick="envoyerCode()">Envoyer le code</button>
+<div class="loader" id="loader"></div>
+
+<div id="codeBox">
+<input id="codeInput" inputmode="numeric" placeholder="Mets le code à 6 chiffres"><br>
+<button class="black" onclick="verifierCode()">Vérifier le code</button>
+<button id="resendBtn" onclick="envoyerCode()">Renvoyer un nouveau code</button>
+</div>
+
+<p id="msg"></p>
+<div id="confetti"></div>
+<p class="small">Le code est envoyé par Crepes sur ton Gmail</p>
+</div>
+
+<script>
+const SUPABASE_URL = "https://mbojzpbzcdffmazcejsuv.supabase.co";
+const SUPABASE_KEY = "sb_publishable_prAZ_bHsbXGxR8rSbfALnw_OsRl6lnx";
+const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+const BREVO_API_KEY = "TA_CLE_BREVO_ICI";
+const BREVO_FROM_EMAIL = "ton@gmail.com";
+
+let vraiCode = "";
+let essaisFaux = 0;
+
+// --- SON ---
+function jouerSon(type){
+  try{
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const o = ctx.createOscillator(); const g = ctx.createGain();
+    o.connect(g); g.connect(ctx.destination);
+    if(type==='clic'){ o.frequency.value=600; g.gain.value=0.1; o.start(); o.stop(ctx.currentTime+0.08); }
+    if(type==='envoi'){ o.frequency.value=800; g.gain.value=0.15; o.start(); o.stop(ctx.currentTime+0.15); setTimeout(()=>{ const o2=ctx.createOscillator(); o2.connect(g); o2.frequency.value=1000; o2.start(); o2.stop(ctx.currentTime+0.15); },120); }
+    if(type==='ok'){ [523,659,784].forEach((f,i)=>{ setTimeout(()=>{ const oo=ctx.createOscillator(); const gg=ctx.createGain(); oo.connect(gg); gg.connect(ctx.destination); oo.frequency.value=f; gg.gain.value=0.15; oo.start(); oo.stop(ctx.currentTime+0.2); }, i*120); }); }
+    if(type==='faux'){ o.frequency.value=200; o.type='sawtooth'; g.gain.value=0.12; o.start(); o.stop(ctx.currentTime+0.25); }
+  }catch(e){}
+}
+
+async function loginGoogle(){
+  await supabaseClient.auth.signInWithOAuth({ provider: 'google' });
+}
+
+async function envoyerCode(){
+  const email = document.getElementById('email').value.trim();
+  if(!email.includes('@')){
+    document.getElementById('msg').className="err"; document.getElementById('msg').innerText="Mets un bon Gmail d'abord";
+    jouerSon('faux'); return;
+  }
+  vraiCode = Math.floor(100000 + Math.random() * 900000).toString();
+  essaisFaux = 0;
+  document.getElementById('resendBtn').style.display="none";
+  document.getElementById('btnEnvoi').innerText="J'envoie...";
+  document.getElementById('loader').style.display="block";
+  document.getElementById('msg').className=""; document.getElementById('msg').innerText="Crepes t'envoie ton code...";
+  jouerSon('envoi');
+
+  try{
+    const res = await fetch("https://api.brevo.com/v3/smtp/email", {
+      method:"POST",
+      headers:{ "api-key":BREVO_API_KEY, "Content-Type":"application/json", "Accept":"application/json" },
+      body: JSON.stringify({
+        sender:{ name:"Crepes", email:BREVO_FROM_EMAIL },
+        to:[{ email: email }],
+        subject:"Ton code SAHINIA : "+vraiCode,
+        htmlContent:"<div style='font-family:Arial;text-align:center;padding:20px'><h1>SAHINIA</h1><p>Salut ! C'est Crepes, voici ton code :</p><h1 style='font-size:45px;letter-spacing:6px'>"+vraiCode+"</h1><p>Mets-le dans l'application.</p></div>"
+      })
+    });
+    document.getElementById('btnEnvoi').innerText="Envoyer le code";
+    document.getElementById('loader').style.display="none";
+    if(res.ok){
+      document.getElementById('codeBox').style.display="block";
+      document.getElementById('msg').className="ok"; document.getElementById('msg').innerText="Code envoyé par Crepes, mets-le ici 👇";
+    } else {
+      document.getElementById('msg').className="err"; document.getElementById('msg').innerText="Erreur : vérifie ta clé Brevo et ton Gmail expéditeur";
+      jouerSon('faux');
+    }
+  }catch(e){
+    document.getElementById('btnEnvoi').innerText="Envoyer le code";
+    document.getElementById('loader').style.display="none";
+    document.getElementById('msg').className="err"; document.getElementById('msg').innerText="Erreur de connexion, réessaie";
+    jouerSon('faux');
+  }
+}
+
+function verifierCode(){
+  const codeTape = document.getElementById('codeInput').value.trim();
+  if(codeTape===vraiCode && vraiCode!==""){
+    document.getElementById('msg').className="ok"; document.getElementById('msg').innerText="T'es connecté ✅ Bienvenue sur SAHINIA !";
+    document.getElementById('confetti').innerHTML="<div class='confetti'>🎉🎉🎉</div>";
+    document.getElementById('codeBox').style.display="none";
+    jouerSon('ok');
+  } else {
+    essaisFaux++;
+    jouerSon('faux');
+    if(essaisFaux>=3){
+      document.getElementById('msg').className="err"; document.getElementById('msg').innerText="Clique sur Renvoyer 👇 Je t'envoie un nouveau code";
+      document.getElementById('resendBtn').style.display="block";
+    } else {
+      document.getElementById('msg').className="err"; document.getElementById('msg').innerText="Vérifie le code ❌ C'est faux, réessaie. Essai "+essaisFaux+"/3";
+    }
+  }
+}
+</script>
+</body>
+</html>
